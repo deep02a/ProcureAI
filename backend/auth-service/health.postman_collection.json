@@ -1,0 +1,45 @@
+{
+  "info": {
+    "name": "ProcureAI \u2022 Auth health",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "GET health",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8081/api/v1/auth/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Health response\", () => pm.expect(pm.response.json()).to.deep.equal({service:\"auth-service\", status:\"UP\", message:\"ProcureAI Auth Service is running\"}));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST health",
+      "request": {
+        "method": "POST",
+        "url": "http://localhost:8081/api/v1/auth/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 405\", () => pm.response.to.have.status(405));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

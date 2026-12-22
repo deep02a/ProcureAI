@@ -4,7 +4,7 @@
 
 ProcureAI is a planned web application for teams that buy goods from vendors. It tracks what was ordered, what arrived and what the vendor billed. When the numbers disagree, a reviewer can inspect the difference, read the relevant contract or policy and record a decision.
 
-> **Status · Planning** — This README describes the minimum viable product (MVP). The examples use fictional data. The service ports, API routes and repository layout are proposed. A runnable release and deployment URL are pending.
+> **Status · Day 3** — [Run the Auth Service health endpoint](backend/auth-service/README.md) with JDK 21. Login and database integration are planned. This README describes the minimum viable product (MVP). The examples use fictional data. The service ports, API routes and repository layout are proposed. A runnable release and deployment URL are pending.
 
 [Demo scenario](#demo-scenario) · [Architecture](#architecture) · [Technology stack](#technology-stack) · [Development setup](#development-setup) · [Release checklist](#release-checklist)
 
