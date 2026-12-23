@@ -1,0 +1,18 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD}
+      POSTGRES_USER: auth_user
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - auth_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "auth_user", "-d", "auth_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  auth_data:
