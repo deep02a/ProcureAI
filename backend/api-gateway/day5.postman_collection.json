@@ -1,0 +1,157 @@
+{
+  "info": {
+    "name": "ProcureAI | Day 5 gateway lab",
+    "description": "Start Auth, Procurement and Gateway with their local defaults. Compare a request made directly to a service with one forwarded by Gateway. The final three negative checks pass when access to these routes is rejected.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://127.0.0.1:8080"
+    },
+    {
+      "key": "auth",
+      "value": "http://127.0.0.1:8081"
+    },
+    {
+      "key": "procurement",
+      "value": "http://127.0.0.1:8082"
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth directly",
+      "request": {
+        "method": "GET",
+        "url": "{{auth}}/api/v1/auth/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Correct service\", () => pm.expect(pm.response.json().service).to.equal(\"auth-service\"));",
+              "pm.test(\"Reports UP\", () => pm.expect(pm.response.json().status).to.equal(\"UP\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth through Gateway",
+      "request": {
+        "method": "GET",
+        "url": "{{gateway}}/api/v1/auth/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Correct service\", () => pm.expect(pm.response.json().service).to.equal(\"auth-service\"));",
+              "pm.test(\"Reports UP\", () => pm.expect(pm.response.json().status).to.equal(\"UP\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Procurement directly",
+      "request": {
+        "method": "GET",
+        "url": "{{procurement}}/api/v1/procurement/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Correct service\", () => pm.expect(pm.response.json().service).to.equal(\"procurement-service\"));",
+              "pm.test(\"Reports UP\", () => pm.expect(pm.response.json().status).to.equal(\"UP\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Procurement through Gateway",
+      "request": {
+        "method": "GET",
+        "url": "{{gateway}}/api/v1/procurement/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Correct service\", () => pm.expect(pm.response.json().service).to.equal(\"procurement-service\"));",
+              "pm.test(\"Reports UP\", () => pm.expect(pm.response.json().status).to.equal(\"UP\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST directly to Auth rejects the method",
+      "request": {
+        "method": "POST",
+        "url": "{{auth}}/api/v1/auth/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 405\", () => pm.response.to.have.status(405));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST through Gateway has no matching route",
+      "request": {
+        "method": "POST",
+        "url": "{{gateway}}/api/v1/auth/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET to an unconfigured path has no matching route",
+      "request": {
+        "method": "GET",
+        "url": "{{gateway}}/api/v1/auth/users"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
