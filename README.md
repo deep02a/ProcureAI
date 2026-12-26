@@ -4,7 +4,7 @@
 
 ProcureAI is a planned web application for teams that buy goods from vendors. It tracks what was ordered, what arrived and what the vendor billed. When the numbers disagree, a reviewer can inspect the difference, read the relevant contract or policy and record a decision.
 
-> **Status · Day 5** — [Run the API Gateway and Procurement](backend/api-gateway/README.md) and [Auth with PostgreSQL](backend/auth-service/README.md). The gateway exposes two local GET health routes.
+> **Status · Day 6, lesson 1** — [Auth](backend/auth-service/README.md) can create an organization and its first admin in a single transaction. Registration is currently exercised by tests. The [gateway](backend/api-gateway/README.md) still exposes only two local GET health routes.
 
 [Demo scenario](#demo-scenario) · [Architecture](#architecture) · [Technology stack](#technology-stack) · [Development setup](#development-setup) · [Release checklist](#release-checklist)
 
