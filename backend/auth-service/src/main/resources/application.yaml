@@ -1,6 +1,9 @@
 spring:
   application:
     name: auth-service
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
   datasource:
     url: ${AUTH_DB_URL:jdbc:postgresql://127.0.0.1:5432/auth_db}
     username: auth_user
@@ -11,4 +14,10 @@ spring:
       ddl-auto: validate
 
 server:
+  address: 127.0.0.1
   port: 8081
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax

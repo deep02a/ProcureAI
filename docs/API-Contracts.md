@@ -1,16 +1,17 @@
 # ProcureAI REST API contracts
 
-Day 2 · Lesson 9 · Proposed v1 design for the [MVP](SRS.md). No live endpoints yet.
+Day 2 · Lesson 9 · Proposed v1 design for the [MVP](SRS.md). The local Day 6 gateway exposes GET /auth/health, GET /procurement/health, GET /auth/csrf and POST /auth/register. All other endpoints below are planned.
 
 ## Conventions
 
-Use the gateway at `http://localhost:8080/api/v1` locally and HTTPS in deployment. Paths below are relative to this base. Send JSON except for multipart uploads. Treat IDs as opaque strings. INR amounts use decimal strings with two fractional digits, parsed as BigDecimal. This draft extends the README’s single-product sketch to multiple lines.
+Use the gateway at `http://127.0.0.1:8080/api/v1` locally and HTTPS in deployment. Paths below are relative to this base. Send JSON except for multipart uploads. Treat IDs as opaque strings. INR amounts use decimal strings with two fractional digits, parsed as BigDecimal. This draft extends the README’s single-product sketch to multiple lines.
 
 ## Identity and access
 
 | Method and path | Input | Success |
 | --- | --- | --- |
-| POST /auth/register | organizationName, name, email, password | 201 with organizationId and initial admin userId |
+| GET /auth/csrf | Keep the session cookie | 200 with headerName and token |
+| POST /auth/register | Same session cookie, X-CSRF-TOKEN header and JSON with organizationName, name, email, password | 201 with organizationId and initial admin userId |
 | POST /auth/login | organizationId, email, password | 200 with profile and session cookies |
 | POST /auth/refresh | Refresh cookie | 204 with rotated cookies |
 | POST /auth/logout | Current session | 204, revoke session and clear cookies |
@@ -18,7 +19,9 @@ Use the gateway at `http://localhost:8080/api/v1` locally and HTTPS in deploymen
 | POST /users/invite | Admin supplies email and roles | 201 with invitationId |
 | PATCH /users/{id}/roles | Admin supplies roles | 200 with updated roles |
 
-Login uses the organisation ID to distinguish identical email addresses across tenants. Verify membership before issuing cookies. Access and refresh tokens stay in HttpOnly cookies with SameSite=Lax and Secure over HTTPS. For browser writes, obtain a CSRF token from GET /auth/csrf and send it in X-CSRF-TOKEN. Renew it after session changes. Business services derive actor and tenant from verified credentials. Enforce resource ownership and role checks on every request.
+The [local registration lab](../backend/api-gateway/README.md#day-6-registration-lab) accepts nonblank organization and admin names up to 200 characters and a valid email up to 254 characters. Passwords must be nonblank, at least 15 Unicode code points and at most 72 UTF-8 bytes. Missing or mismatched CSRF credentials return 403. Invalid input, including extra fields, returns 400. Each successful submission creates a fresh organization and assigns its first user ADMIN.
+
+Planned login uses the organisation ID to distinguish identical email addresses across tenants. Verify membership before issuing cookies. Access and refresh tokens stay in HttpOnly cookies with SameSite=Lax and Secure over HTTPS. For browser writes, obtain a CSRF token from GET /auth/csrf and send it in X-CSRF-TOKEN. Renew it after session changes. Business services derive actor and tenant from verified credentials. Enforce resource ownership and role checks on every request.
 
 ## Create a purchase request
 

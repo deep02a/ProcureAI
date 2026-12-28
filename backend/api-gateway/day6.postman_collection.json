@@ -1,0 +1,189 @@
+{
+  "info": {
+    "name": "ProcureAI | Day 6 registration lab",
+    "description": "Run the entire collection in order against your local development services. The last request creates a new demo organization and administrator on each successful run. Generated test passwords are disposable. No real credentials are needed.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "api",
+      "value": "http://127.0.0.1:8080/api/v1/auth"
+    }
+  ],
+  "item": [
+    {
+      "name": "Start a CSRF session",
+      "request": {
+        "method": "GET",
+        "url": "{{api}}/csrf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test(\"Token issued\", () => pm.expect(body.token).to.be.a(\"string\").and.not.empty);",
+              "pm.test(\"Expected header name\", () => pm.expect(body.headerName).to.equal(\"X-CSRF-TOKEN\"));",
+              "pm.variables.set(\"signupCsrf\", body.token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Missing CSRF header is rejected",
+      "request": {
+        "method": "POST",
+        "url": "{{api}}/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"organizationName\": \"Day 6 demo\",\n  \"name\": \"Alex\",\n  \"email\": \"alex@example.org\",\n  \"password\": \"{{$guid}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid email is rejected",
+      "request": {
+        "method": "POST",
+        "url": "{{api}}/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{signupCsrf}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"organizationName\": \"Day 6 demo\",\n  \"name\": \"Alex\",\n  \"email\": \"invalid\",\n  \"password\": \"{{$guid}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Email error\", () => pm.expect(pm.response.json().errors[0].field).to.equal(\"email\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Caller cannot choose an existing organization",
+      "request": {
+        "method": "POST",
+        "url": "{{api}}/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{signupCsrf}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"organizationName\": \"Day 6 demo\",\n  \"name\": \"Alex\",\n  \"email\": \"alex@example.org\",\n  \"password\": \"{{$guid}}\",\n  \"organizationId\": \"1\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Unexpected field\", () => pm.expect(pm.response.json().code).to.equal(\"INVALID_BODY\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create one demo organization and its first admin",
+      "request": {
+        "method": "POST",
+        "url": "{{api}}/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{signupCsrf}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"organizationName\": \"Day 6 demo\",\n  \"name\": \"Alex\",\n  \"email\": \"alex@example.org\",\n  \"password\": \"{{$guid}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const result = pm.response.json();",
+              "pm.test(\"Only identifiers returned\", () => pm.expect(result).to.have.all.keys(\"organizationId\", \"userId\"));",
+              "pm.test(\"String identifiers\", () => {",
+              "  pm.expect(result.organizationId).to.be.a(\"string\").and.not.empty;",
+              "  pm.expect(result.userId).to.be.a(\"string\").and.not.empty;",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

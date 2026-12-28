@@ -1,4 +1,4 @@
-# Day 5 · One entry point for two services
+# ProcureAI Gateway · Health and registration
 
 Run these commands from the repository root in Windows PowerShell with JDK 21.
 The existing Maven wrapper selects each independent project via -f.
@@ -11,7 +11,7 @@ In IntelliJ, add both new pom.xml files as Maven projects.
 .\backend\auth-service\mvnw.cmd -f backend\api-gateway\pom.xml clean verify
 ```
 
-Expect one MVC test and four gateway tests. The gateway tests start two local HTTP servers on random ports. One intentionally returns 503 so we can verify that clients see downstream errors.
+Expect one Procurement MVC test and five gateway tests. The gateway tests start two local HTTP servers on random ports. One intentionally returns 503 so we can verify that clients see downstream errors.
 
 ## Run locally
 
@@ -22,7 +22,7 @@ java -Xmx192m -jar backend\procurement-service\target\procurement-service-0.0.1-
 java -Xmx192m -jar backend\api-gateway\target\api-gateway-0.0.1-SNAPSHOT.jar
 ```
 
-First try Procurement without Docker. For Auth follow the [Day 4 startup guide](../auth-service/README.md) in a separate terminal with PostgreSQL running. Keep database credentials in the Auth terminal only.
+First try Procurement without Docker. For Auth follow the [Auth startup guide](../auth-service/README.md#start-on-windows) in a separate terminal with PostgreSQL running. Keep database credentials in the Auth terminal only.
 
 ```powershell
 curl.exe -i http://127.0.0.1:8080/api/v1/procurement/health
@@ -44,3 +44,44 @@ Import [the collection](day5.postman_collection.json) into Postman Desktop and r
 3. Try the unconfigured users path. A 404 here shows that the gateway does not expose every Auth path.
 
 For a failure experiment, stop only Procurement and send the two gateway GET requests again. Procurement should fail while Auth continues to respond. The 503 in GatewayRoutesTest comes from a running test server. A stopped service cannot send an HTTP response, so the gateway handles the connection failure itself. Restart Procurement before rerunning the full collection.
+
+## Day 6 registration lab
+
+Start [PostgreSQL and Auth](../auth-service/README.md#start-on-windows) in one terminal. In another terminal at the repository root start the gateway with JDK 21.
+
+```powershell
+.\backend\auth-service\mvnw.cmd -f backend\api-gateway\pom.xml spring-boot:run
+```
+
+Procurement can stay stopped. **Each successful run adds one demo organization and its active admin to your local database.** The lab generates a disposable password. Use only test data. Choose one of the following methods.
+
+### Postman Desktop
+
+Import [the Day 6 collection](day6.postman_collection.json) and run all five requests together in order, with cookies enabled. The first request saves the token for this run. Keep the same host throughout. Expect 11 assertions to pass.
+
+| Request | Expected result |
+| --- | --- |
+| GET /api/v1/auth/csrf | 200 and a token tied to the session |
+| POST without the CSRF header | 403 before controller invocation |
+| POST with invalid email | 400 and an email field error |
+| POST with an organizationId | 400 and INVALID_BODY |
+| POST with valid input | 201 and two string IDs |
+
+### Windows PowerShell
+
+In a third terminal, preserve the cookie with `-SessionVariable` and reuse it with `-WebSession`.
+
+```powershell
+$base = 'http://127.0.0.1:8080/api/v1/auth'
+$csrf = Invoke-RestMethod -Uri "$base/csrf" -SessionVariable signupSession
+$body = @{
+    organizationName = 'Day 6 demo'
+    name = 'Alex'
+    email = 'alex@example.org'
+    password = [guid]::NewGuid().ToString('N')
+} | ConvertTo-Json
+Invoke-RestMethod -Uri "$base/register" -Method Post -WebSession $signupSession `
+    -Headers @{'X-CSRF-TOKEN' = $csrf.token} -ContentType 'application/json' -Body $body
+```
+
+If you receive 403 after restarting Auth, fetch a fresh token and use the new session. A 201 response creates the account. It does not sign the admin in.

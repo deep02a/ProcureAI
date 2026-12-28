@@ -71,12 +71,20 @@ class GatewayRoutesTest {
     }
 
     @Test
+    void exposesOnlyTheIntendedRegistrationMethods() throws Exception {
+        assertThat(request("GET", "auth/csrf").body()).isEqualTo("auth/api/v1/auth/csrf");
+        assertThat(request("POST", "auth/register").body()).isEqualTo("auth/api/v1/auth/register");
+        assertThat(request("POST", "auth/csrf").statusCode()).isEqualTo(404);
+        assertThat(request("GET", "auth/register").statusCode()).isEqualTo(404);
+    }
+
+    @Test
     void excludesOtherPaths() throws Exception {
         assertThat(request("GET", "auth/users").statusCode()).isEqualTo(404);
     }
 
     @Test
-    void excludesPost() throws Exception {
+    void excludesHealthPost() throws Exception {
         assertThat(request("POST", "auth/health").statusCode()).isEqualTo(404);
     }
 }

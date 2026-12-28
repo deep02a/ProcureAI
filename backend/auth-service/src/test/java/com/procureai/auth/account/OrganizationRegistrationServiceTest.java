@@ -10,7 +10,7 @@ import static org.mockito.Mockito.*;
 
 class OrganizationRegistrationServiceTest {
     static Stream<String> invalidPasswords() {
-        return Stream.of(null, "", "   ", "é".repeat(37)); // 37 × 2 UTF-8 bytes exceeds 72
+        return Stream.of(null, "", " ".repeat(15), "a".repeat(14), "é".repeat(37)); // 37 × 2 UTF-8 bytes exceeds 72
     }
 
     @ParameterizedTest

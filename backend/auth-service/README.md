@@ -1,15 +1,21 @@
-# ProcureAI Auth Service · Day 6, lesson 1
+# ProcureAI Auth Service · Day 6
 
 PostgreSQL now starts alongside Auth in local development. Flyway applies the Auth migrations at application startup. Hibernate validates the two mapped entities. The health endpoint still checks HTTP liveness only. Login and token issuance come later.
 
 ## First administrator
 
-The application service implements the initial database writes for FR-01 in [the requirements](../../docs/SRS.md). There is no public registration or login endpoint yet. The PostgreSQL password is a database credential, separate from an account password.
+The [registration lab](../api-gateway/README.md#day-6-registration-lab) exercises FR-01 in [the requirements](../../docs/SRS.md). Use fictional data on a local database. Keep the PostgreSQL password separate from account passwords.
+
+1. Get `/api/v1/auth/csrf` via the gateway on `127.0.0.1:8080`. Keep the session cookie and send the returned token in the `X-CSRF-TOKEN` header on `POST /api/v1/auth/register`. The anonymous session supports CSRF checks. Login comes later.
+2. `WebSecurityConfiguration` permits signup before login. Spring Security rejects missing or mismatched CSRF credentials with 403 before Spring MVC handles the body. The read-only health path is exempt to preserve its existing method handling.
+3. `RegistrationController` binds the JSON to `RegistrationRequest`. Send exactly `organizationName`, `name`, `email` and `password`. Extra fields, malformed JSON or validation failures return 400. Auth rejects unknown JSON properties globally.
+
+## From validated input to PostgreSQL
 
 1. `OrganizationRegistrationService.register` accepts the organization name, admin name, email and password. The caller cannot select an existing organization or supply roles.
-2. `PasswordConfiguration` provides Spring Security’s BCrypt encoder with cost 12 for local development. Reject blank input and passwords over BCrypt’s 72-byte UTF-8 limit. Hash before opening the write transaction. Set the full password policy and benchmark the cost before public use.
+2. `PasswordConfiguration` provides Spring Security’s BCrypt encoder with cost 12 for local development. Passwords must be nonblank, at least 15 Unicode code points and at most 72 UTF-8 bytes. The service hashes before opening the write transaction. Benchmark the cost and add abuse controls before public use.
 3. `RegistrationStore.create` persists the new organization and active user, flushes both inserts, and assigns the seeded ADMIN role by name. The JPA and JDBC writes share one transaction. An invalid account or missing role rolls back the operation.
-4. The result contains only the organization and user IDs. Account verification, session handling, permission checks and CSRF protection will come with the web security lessons.
+4. A 201 response contains only the organization and user IDs as strings. Registering again creates a separate organization, even with the same display name. Role checks on business operations will come later.
 
 ## Start on Windows
 
@@ -17,7 +23,7 @@ Start Docker Desktop. In PowerShell at the repository root, choose a private loc
 
 ```powershell
 $env:AUTH_DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Local DB password' -AsSecureString)).Password
-docker compose -f infra/docker-compose.yml up -d --wait
+docker.exe compose -f infra/docker-compose.yml up -d --wait
 cd backend/auth-service
 .\mvnw.cmd -v
 $env:AUTH_DB_TEST = 'true'
@@ -27,9 +33,9 @@ $env:AUTH_DB_TEST = 'true'
 
 Use JDK 21. In IntelliJ set AUTH_DB_PASSWORD in the run configuration if launching from the IDE. On Linux or macOS export the same variables and use ./mvnw. The default database is auth_db on 127.0.0.1 port 5432. AUTH_DB_URL overrides the JDBC URL. Use a dedicated local database only. The Compose bootstrap user has PostgreSQL superuser privileges and is unsuitable for deployment.
 
-With AUTH_DB_TEST=true expect 13 Auth tests. The duplicate email test intentionally triggers a unique constraint error in the logs. Check the Maven summary. With the variable unset the seven web and unit tests run. The six database tests are skipped. Migrations persist.
+With AUTH_DB_TEST=true expect 21 Auth tests. The duplicate email test intentionally triggers a unique constraint error in the logs. Check the Maven summary. With the variable unset the 15 web and unit tests run and six database tests are skipped. Migrations persist.
 
-Read `OrganizationRegistrationServiceTest` for rejected password inputs and `OrganizationRegistrationTest` for the PostgreSQL checks. The success test uses a rollback-only test transaction. The invalid-admin test intentionally has no outer test transaction so it observes whether the store itself rolled back the organization insert.
+Read `RegistrationControllerTest` for session, CSRF, validation and response checks, `OrganizationRegistrationServiceTest` for rejected passwords and `OrganizationRegistrationTest` for the PostgreSQL checks. The success test uses a rollback-only test transaction. The invalid-admin test intentionally has no outer test transaction so it observes whether the store itself rolled back the organization insert.
 
 From another terminal in backend/auth-service with AUTH_DB_PASSWORD set, inspect the tables and roles.
 
@@ -46,7 +52,7 @@ V1 creates six tables from the Auth section of docs/Database-Schema.sql. V2 seed
 
 ## Check the web endpoint
 
-Use Postman or your browser to GET http://localhost:8081/api/v1/auth/health. Alternatively, import [the Postman collection](health.postman_collection.json) and run both requests. No body or credentials are needed. Expect HTTP 200 and JSON.
+Use Postman or your browser to GET http://127.0.0.1:8081/api/v1/auth/health. Alternatively, import [the Postman collection](health.postman_collection.json) and run both requests. No body or credentials are needed. Expect HTTP 200 and JSON.
 
 ```json
 {"service":"auth-service","status":"UP","message":"ProcureAI Auth Service is running"}

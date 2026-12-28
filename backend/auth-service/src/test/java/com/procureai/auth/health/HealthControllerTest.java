@@ -1,7 +1,9 @@
 package com.procureai.auth.health;
 
+import com.procureai.auth.security.WebSecurityConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -11,8 +13,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(HealthController.class)
-@Import(HealthService.class)
+@WebMvcTest(excludeAutoConfiguration = UserDetailsServiceAutoConfiguration.class,
+    controllers = HealthController.class)
+@Import({HealthService.class, WebSecurityConfiguration.class})
 class HealthControllerTest {
     @Test
     void returnsServiceHealth(@Autowired MockMvc mvc) throws Exception {
