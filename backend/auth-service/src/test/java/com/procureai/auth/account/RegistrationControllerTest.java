@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -78,7 +79,39 @@ class RegistrationControllerTest {
     void validatesBeforeCallingService() throws Exception {
         mvc.perform(signup(BODY.replace("alex@example.org", "invalid")).with(csrf()))
             .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value(400))
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
             .andExpect(jsonPath("$.errors[0].field").value("email"));
+        verifyNoInteractions(registration);
+    }
+
+    @Test
+    void malformedJsonReturnsOnlyASafeBodyError() throws Exception {
+        var broken = BODY.substring(0, BODY.lastIndexOf('}'));
+        mvc.perform(signup(broken).with(csrf()))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().json("""
+                {"status":400,"code":"INVALID_BODY","errors":[
+                    {"field":"body","message":"Check the JSON format and field names"}
+                ]}
+                """, JsonCompareMode.STRICT));
+        verifyNoInteractions(registration);
+    }
+
+    @Test
+    void reportsAllInvalidFieldsRegardlessOfValidationOrder() throws Exception {
+        var invalid = BODY.replace("Alex", " ").replace("alex@example.org", "invalid");
+        mvc.perform(signup(invalid).with(csrf()))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+            .andExpect(jsonPath("$.errors[*].field", containsInAnyOrder("name", "email")));
+        verifyNoInteractions(registration);
+    }
+
+    @Test
+    void unsupportedContentTypeKeepsItsOwnStatus() throws Exception {
+        mvc.perform(signup(BODY).contentType(MediaType.TEXT_PLAIN).with(csrf()))
+            .andExpect(status().isUnsupportedMediaType());
         verifyNoInteractions(registration);
     }
 
@@ -88,6 +121,8 @@ class RegistrationControllerTest {
             .thenThrow(new OrganizationRegistrationService.InvalidPassword());
         var result = mvc.perform(signup(BODY).with(csrf()))
             .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value(400))
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
             .andExpect(jsonPath("$.errors[0].field").value("password"))
             .andReturn();
         var request = json.readValue(BODY, RegistrationRequest.class);

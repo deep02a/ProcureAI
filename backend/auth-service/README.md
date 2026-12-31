@@ -33,7 +33,7 @@ $env:AUTH_DB_TEST = 'true'
 
 Use JDK 21. In IntelliJ set AUTH_DB_PASSWORD in the run configuration if launching from the IDE. On Linux or macOS export the same variables and use ./mvnw. The default database is auth_db on 127.0.0.1 port 5432. AUTH_DB_URL overrides the JDBC URL. Use a dedicated local database only. The Compose bootstrap user has PostgreSQL superuser privileges and is unsuitable for deployment.
 
-With AUTH_DB_TEST=true expect 21 Auth tests. The duplicate email test intentionally triggers a unique constraint error in the logs. Check the Maven summary. With the variable unset the 15 web and unit tests run and six database tests are skipped. Migrations persist.
+With AUTH_DB_TEST=true expect 24 Auth tests. The duplicate email test intentionally triggers a unique constraint error in the logs. Check the Maven summary. With the variable unset the 18 web and unit tests run and six database tests are skipped. Migrations persist.
 
 Read `RegistrationControllerTest` for session, CSRF, validation and response checks, `OrganizationRegistrationServiceTest` for rejected passwords and `OrganizationRegistrationTest` for the PostgreSQL checks. The success test uses a rollback-only test transaction. The invalid-admin test intentionally has no outer test transaction so it observes whether the store itself rolled back the organization insert.
 
@@ -69,3 +69,23 @@ Use Postman or your browser to GET http://127.0.0.1:8081/api/v1/auth/health. Alt
 ## Try it
 
 Change server.port to 8085, restart and request the same path on port 8085. Predict whether the MockMvc test will still pass. It should, because it addresses the route without a network port. Restore 8081 afterwards.
+
+## Lesson 9 · Trace a rejected signup
+
+[ApiExceptionHandler](src/main/java/com/procureai/auth/web/ApiExceptionHandler.java) uses `@RestControllerAdvice` to share input error handling across Auth MVC controllers. [RegistrationController](src/main/java/com/procureai/auth/account/RegistrationController.java) handles successful signup. The table assumes a valid CSRF token and session.
+
+| Input | Where processing stops | HTTP 400 code | Field |
+| --- | --- | --- | --- |
+| Malformed JSON or unknown property | JSON conversion | `INVALID_BODY` | `body` |
+| Invalid email or blank name | DTO validation | `VALIDATION_FAILED` | Each invalid field |
+| Password outside the policy | Registration service | `VALIDATION_FAILED` | `password` |
+
+The client can use `code` to identify the problem and `errors[].field` to place messages next to form controls. Field order can vary. Never return raw parser exceptions, rejected passwords or stack traces.
+
+Spring Security rejects a missing CSRF token with 403 before MVC. Unsupported request media types keep their 415 response. Unexpected server failures must not be classified as invalid input.
+
+From `backend/auth-service`, run the focused MockMvc tests without PostgreSQL.
+
+```powershell
+.\mvnw.cmd "-Dtest=RegistrationControllerTest" test
+```
