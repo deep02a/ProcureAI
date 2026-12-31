@@ -4,7 +4,7 @@
 
 ProcureAI is a planned web application for teams that buy goods from vendors. It tracks what was ordered, what arrived and what the vendor billed. When the numbers disagree, a reviewer can inspect the difference, read the relevant contract or policy and record a decision.
 
-> **Status · Day 6** — The [local gateway](backend/api-gateway/README.md#day-6-registration-lab) now forwards registration requests to [Auth](backend/auth-service/README.md). Auth creates a new organization and its first admin in one transaction. Login, token issuance and purchase operations are still planned.
+> **Status · Day 7, Lesson 1** — The [gateway lab](backend/api-gateway/README.md#day-6-registration-lab) creates an organization and its first admin. [Auth](backend/auth-service/README.md#credential-verification) can now verify an active account’s password within a selected organization. The HTTP login route, token issuance and purchase operations are still planned.
 
 [Demo scenario](#demo-scenario) · [Architecture](#architecture) · [Technology stack](#technology-stack) · [Development setup](#development-setup) · [Release checklist](#release-checklist)
 

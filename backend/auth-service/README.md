@@ -1,6 +1,6 @@
-# ProcureAI Auth Service · Day 6
+# ProcureAI Auth Service · Day 7, Lesson 1
 
-PostgreSQL now starts alongside Auth in local development. Flyway applies the Auth migrations at application startup. Hibernate validates the two mapped entities. The health endpoint still checks HTTP liveness only. Login and token issuance come later.
+PostgreSQL now starts alongside Auth in local development. Flyway applies the Auth migrations at application startup. Hibernate validates the two mapped entities. The health endpoint still checks HTTP liveness only. Credential verification runs inside Auth. The public login endpoint and token issuance come later.
 
 ## First administrator
 
@@ -16,6 +16,18 @@ The [registration lab](../api-gateway/README.md#day-6-registration-lab) exercise
 2. `PasswordConfiguration` provides Spring Security’s BCrypt encoder with cost 12 for local development. Passwords must be nonblank, at least 15 Unicode code points and at most 72 UTF-8 bytes. The service hashes before opening the write transaction. Benchmark the cost and add abuse controls before public use.
 3. `RegistrationStore.create` persists the new organization and active user, flushes both inserts, and assigns the seeded ADMIN role by name. The JPA and JDBC writes share one transaction. An invalid account or missing role rolls back the operation.
 4. A 201 response contains only the organization and user IDs as strings. Registering again creates a separate organization, even with the same display name. Role checks on business operations will come later.
+
+## Credential verification
+
+An email can belong to two organizations. The Day 7 service checks one account at a time.
+It runs inside Auth and has no HTTP route yet. Registration still creates a fresh organization.
+
+1. [CredentialVerifier.verify](src/main/java/com/procureai/auth/account/CredentialVerifier.java) receives an organization ID, email and candidate password. The caller must keep the exact email used at signup.
+2. [UserAccountRepository](src/main/java/com/procureai/auth/account/UserAccountRepository.java) selects by both organization ID and email. On a lookup miss the verifier still runs a BCrypt comparison against a precomputed dummy hash to reduce timing differences.
+3. The verifier calls `PasswordEncoder.matches(candidate, storedHash)`. Registration and verification share the 72-byte UTF-8 limit. Only registration sets the minimum length for new passwords.
+4. A match on an ACTIVE account returns a `VerifiedAccount` with just the organization ID and user ID. An unknown account, a wrong password and an inactive account all return `Optional.empty()`. Checking credentials grants no permissions by itself.
+
+[CredentialVerifierTest](src/test/java/com/procureai/auth/account/CredentialVerifierTest.java) covers missing accounts, disabled users and invalid inputs. In [OrganizationRegistrationTest](src/test/java/com/procureai/auth/account/OrganizationRegistrationTest.java), two organizations register the same email with different passwords. PostgreSQL and BCrypt verify that each password works only for its own organization.
 
 ## Start on Windows
 
@@ -33,7 +45,7 @@ $env:AUTH_DB_TEST = 'true'
 
 Use JDK 21. In IntelliJ set AUTH_DB_PASSWORD in the run configuration if launching from the IDE. On Linux or macOS export the same variables and use ./mvnw. The default database is auth_db on 127.0.0.1 port 5432. AUTH_DB_URL overrides the JDBC URL. Use a dedicated local database only. The Compose bootstrap user has PostgreSQL superuser privileges and is unsuitable for deployment.
 
-With AUTH_DB_TEST=true expect 24 Auth tests. The duplicate email test intentionally triggers a unique constraint error in the logs. Check the Maven summary. With the variable unset the 18 web and unit tests run and six database tests are skipped. Migrations persist.
+With AUTH_DB_TEST=true expect 28 Auth tests. The duplicate email test intentionally triggers a unique constraint error in the logs. Check the Maven summary. With the variable unset the 21 web and unit tests run and seven database tests are skipped. Migrations persist.
 
 Read `RegistrationControllerTest` for session, CSRF, validation and response checks, `OrganizationRegistrationServiceTest` for rejected passwords and `OrganizationRegistrationTest` for the PostgreSQL checks. The success test uses a rollback-only test transaction. The invalid-admin test intentionally has no outer test transaction so it observes whether the store itself rolled back the organization insert.
 

@@ -1,6 +1,5 @@
 package com.procureai.auth.account;
 
-import java.nio.charset.StandardCharsets;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -27,7 +26,7 @@ public class OrganizationRegistrationService {
         // BCrypt limits input by UTF-8 bytes. Never silently truncate a password.
         if (password == null || password.isBlank()
                 || password.codePointCount(0, password.length()) < 15
-                || password.getBytes(StandardCharsets.UTF_8).length > 72) {
+                || PasswordConfiguration.exceedsBcryptLimit(password)) {
             throw new InvalidPassword();
         }
 

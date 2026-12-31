@@ -43,4 +43,12 @@ public class UserAccount {
     public Long getId() {
         return id;
     }
+
+    boolean isActive() {
+        return "ACTIVE".equals(status);
+    }
+
+    String passwordHash() {
+        return passwordHash;
+    }
 }

@@ -16,6 +16,7 @@ import static org.assertj.core.api.Assertions.*;
 @EnabledIfEnvironmentVariable(named = "AUTH_DB_TEST", matches = "true")
 class OrganizationRegistrationTest {
     @Autowired OrganizationRegistrationService registration;
+    @Autowired CredentialVerifier verifier;
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordEncoder passwords;
 
@@ -44,6 +45,24 @@ class OrganizationRegistrationTest {
         assertThat(second.organizationId()).isNotEqualTo(result.organizationId());
         assertThat(otherHash).isNotNull().isNotEqualTo(hash);
         assertThat(passwords.matches(password, otherHash)).isTrue();
+    }
+
+    @Test
+    @Transactional
+    void verifiesThePasswordOnlyWithinTheSelectedOrganization() {
+        String email = "alex@example.org";
+        String firstPassword = "é".repeat(36); // Exactly 72 UTF-8 bytes
+        String secondPassword = "second example password";
+        var first = registration.register("Acme", "Alex", email, firstPassword);
+        var second = registration.register("Beacon", "Alex", email, secondPassword);
+
+        assertThat(verifier.verify(first.organizationId(), email, firstPassword))
+            .contains(new CredentialVerifier.VerifiedAccount(first.organizationId(), first.userId()));
+        assertThat(verifier.verify(second.organizationId(), email, firstPassword)).isEmpty();
+        assertThat(verifier.verify(second.organizationId(), email, secondPassword))
+            .contains(new CredentialVerifier.VerifiedAccount(second.organizationId(), second.userId()));
+        assertThat(verifier.verify(first.organizationId(), email, firstPassword + "x")).isEmpty();
+        assertThat(verifier.verify(first.organizationId(), "unknown@example.org", firstPassword)).isEmpty();
     }
 
     @Test
